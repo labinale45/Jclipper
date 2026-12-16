@@ -1,7 +1,7 @@
 """Live AI moment detection with a ROLLING BUFFER (no full recording).
 streamlink -> ffmpeg 10 s segments in work/live_buf_*/ ; only the last ~4 min is kept, older segments are deleted.
 Every segment is scored (audio loudness jump + visual motion + Twitch chat burst); when a spike appears the
-surrounding ~35 s is cut out of the buffer into work/live_moments/ and judged by whisper + the LLM.
+up to 60 s around the moment is cut from the buffer into work/live_moments/ and judged by whisper + the LLM.
 Only these moment clips persist; the buffer is wiped when you stop."""
 import glob, json, os, shutil, subprocess, threading, time
 import numpy as np
@@ -125,20 +125,20 @@ class Watcher:
                 s.pending.remove(pm); s._cut(pm)
 
     def _cut(s, pm):
-        a, b = pm["t"] - 28, pm["t"] + 12
+        a, b = pm["t"] - 48, pm["t"] + 12
         use = [x for x in s.segs if x[2] > a and x[1] < b and os.path.exists(x[0])]
         if not use: return
         mid = f"m{int(pm['t'])}_{s.id}"; lst = os.path.join(s.mdir, mid + ".txt"); out = os.path.join(s.mdir, mid + ".mp4")
         with open(lst, "w") as f:
-            for x in use: f.write(f"file '{x[0]}'\n")
+            for x in use: f.write(f"file '{x[0].replace(chr(92), '/')}'\n")
         off = max(0, a - use[0][1])
-        subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-fflags", "+discardcorrupt", "-f", "concat", "-safe", "0", "-i", lst, "-ss", f"{off:.2f}", "-t", "40",
+        subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-fflags", "+discardcorrupt", "-f", "concat", "-safe", "0", "-i", lst, "-ss", f"{off:.2f}", "-t", "60",
                         "-c:v", "libx264", "-preset", "veryfast", "-crf", "18", "-c:a", "aac", out], capture_output=True)
         try: os.remove(lst)
         except OSError: pass
         if not os.path.exists(out): return
         m = {"id": mid, "wall": time.strftime("%H:%M:%S"), "file": out, "preview": "/files/work/live_moments/" + mid + ".mp4",
-             "start": 0, "dur": 40, "score": pm["score"], "why": pm["why"], "text": "", "title": "Live moment - add your title", "warn": [], "judging": True,
+             "start": 0, "dur": 60, "score": pm["score"], "why": pm["why"], "text": "", "title": "Live moment - add your title", "warn": [], "judging": True,
              "state": "candidate", "peak_rel": round(pm["t"] - a, 2), "src_t0": round(a, 2), "src_t1": round(b, 2), "source_key": s.url}
         s.moments.insert(0, m)
         threading.Thread(target=s._judge, args=(m,), daemon=True).start()

@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
-"""Local Clip Studio: paste a YouTube/Twitch link -> analyse -> ranked clip candidates -> render Shorts.
+"""Local JClipper: paste a YouTube/Twitch link -> analyze -> ranked clip candidates -> render Shorts.
 Run: ./run_app.sh   (binds 127.0.0.1 only)"""
 import asyncio, json, mimetypes, os, re, shutil, subprocess, sys, threading, time, uuid, glob
+import importlib.util
 import urllib.parse as up
 from http.server import ThreadingHTTPServer, BaseHTTPRequestHandler
 HERE = os.path.dirname(os.path.abspath(__file__)); ROOT = os.path.dirname(HERE)
@@ -12,6 +13,7 @@ OUT, WORK, MUSIC, LOGS, FINAL = (os.path.join(ROOT, d) for d in ("out", "work", 
 for d in (OUT, WORK, MUSIC, LOGS, FINAL): os.makedirs(d, exist_ok=True)
 PERM_FILE = os.path.join(ROOT, "docs", "allowed_creators.json")
 JOBS, LIVES = {}, {}
+EXPORTS = {}
 RECENT_MUSIC = []
 PY = sys.executable
 
@@ -56,9 +58,10 @@ def slug(s): return re.sub(r"[^a-z0-9]+", "-", s.lower()).strip("-")[:30] or "cl
 
 def description(info, title, start, creator):
     link = A.timelink(info, start) if info else ""
-    return (f"{title}\n\nClip from {creator}'s stream: {link}\nCredit: {creator} {info.get('channel_url') or ''}\n"
-            f"Used with the creator's permission. My commentary added.\nNot affiliated with Rockstar Games / Take-Two.\n"
-            f"#shorts #gta6 #gta6gameplay #gta6launch #twitchclips").strip()
+    channel = (info or {}).get("channel_url") or ""
+    source_line = f"\nSource: {link}" if link else ""
+    creator_line = f"\nCreator: {creator} {channel}".rstrip() if creator else ""
+    return f"{title}{source_line}{creator_line}\n\n#shorts".strip()
 
 def do_render(job, p):
     job.log("Preparing the clip ...")
@@ -77,22 +80,26 @@ def do_render(job, p):
         for f in glob.glob(os.path.join(rd, "seg.*")): os.remove(f)
         job.log("Downloading the section ...")
         whole = "/clip/" in p["source"] or "clips.twitch.tv" in p["source"] or (info.get("duration") and start - pad <= 1 and start + dur + 3 >= info["duration"])
-        cmd = ["yt-dlp", "--no-playlist", "-f", "bv*[height<=1080]+ba/b[height<=1080]/b", "--merge-output-format", "mp4",
+        cmd = ["yt-dlp", "--no-playlist", "-f", "bv*[height<=1440]+ba/b[height<=1440]/b", "--merge-output-format", "mp4",
                "-o", os.path.join(rd, "seg.%(ext)s"), p["source"]]
         if not whole: cmd[1:1] = ["--download-sections", f"*{int(start-pad)}-{int(start+dur+3)}", "--force-keyframes-at-cuts"]
         A.run(cmd, lambda m: job.log(m[:110]))
         src = os.path.join(rd, "seg.mp4"); ss = pad
-    outp = os.path.join(OUT, name + ".mp4")
+    review_id = uuid.uuid4().hex
+    review_dir = os.path.join(WORK, "exports", review_id); os.makedirs(review_dir, exist_ok=True)
+    basep = os.path.join(review_dir, "standard.mp4")
     cmd = [PY, os.path.join(ROOT, "scripts", "make_short.py"), src, "--start", str(ss), "--dur", str(dur),
-           "--title", p.get("overlay") or "", "--mode", p.get("mode") or "blur", "--lang", p.get("lang") or "auto", "-o", outp] + (["--game-subs"] if p.get("game_subs") else []) + (["--words-file", p["words_file"]] if p.get("words_file") and p.get("local_file") and float(p.get("start") or 0) == 0 and os.path.abspath(p["words_file"]).startswith(WORK + os.sep) else [])
-    if p.get("mode") == "stack" and p.get("face"): cmd += ["--face", p["face"]]
+           f"--title={p.get('overlay') or ''}", "--mode", p.get("mode") or "auto", "--lang", p.get("lang") or "auto", "--caption-style", p.get("caption_style") or "source", "-o", basep] + (["--game-subs"] if p.get("game_subs") else []) + (["--words-file", p["words_file"]] if p.get("words_file") and p.get("local_file") and float(p.get("start") or 0) == 0 and os.path.abspath(p["words_file"]).startswith(WORK + os.sep) else [])
+    if p.get("face"): cmd += ["--face", p["face"]]
+    if p.get("gx") not in (None, ""): cmd += ["--gx", str(p["gx"])]
+    if p.get("caption_y") not in (None, ""): cmd += ["--caption-y", str(float(p["caption_y"]))]
     if p.get("music") == "auto":   # AI picks the phonk track + its best section for THIS clip, mixed low under the voice
         try:
             import visual, music_ai
             mm = visual.window_metrics(src, ss, dur)
             clip = {"dur": dur, "motion": (mm or {}).get("motion", 10), "text": p.get("text") or "", "mood": p.get("overlay") or p.get("title") or "",
                     "hype": min(len(re.findall(r"[!?]", p.get("text") or "")) / 6 + (p.get("virality") or 5) / 20, 1)}
-            job.log("Choosing music with the AI on this Mac ...")
+            job.log("Choosing music with the local music model ...")
             pk = music_ai.pick(clip, claim_free_only=bool(p.get("claim_free_only")), recent=RECENT_MUSIC[-3:], log=job.log)
             RECENT_MUSIC.append(pk["rel"])
             job.log(f"Music: {pk['rel']} @ {pk['start']}s ({pk['bpm']} bpm) - {pk['why']}")
@@ -105,8 +112,41 @@ def do_render(job, p):
         if os.path.exists(m): cmd += ["--music", m]
     job.log("Rendering (reframe, captions, music) ...")
     A.run(cmd, lambda m: job.log(m[:110]))
+    sample = os.path.join(review_dir, "standard_preview.mp4")
+    sample_dur = min(3.0, max(1.0, dur))
+    subprocess.run(["ffmpeg", "-hide_banner", "-loglevel", "error", "-y", "-i", basep, "-t", str(sample_dur), "-c:v", "libx264", "-preset", "fast", "-crf", "20", "-c:a", "aac", "-b:a", "128k", "-movflags", "+faststart", sample], check=True)
+    enhanced_preview = None
+    if p.get("enhance"):
+        job.log("Preparing the RTX Video Super Resolution comparison sample ...")
+        enhanced_preview = os.path.join(review_dir, "enhanced_preview.mp4")
+        enhance_cmd = [PY, os.path.join(ROOT, "scripts", "enhance_vsr.py"), basep, enhanced_preview, "--duration", str(sample_dur), "--quality", p.get("vsr_quality") or "medium", "--strength", str(float(p.get("vsr_strength", 0.7)))]
+        A.run(enhance_cmd, lambda m: job.log(m[:110]))
     title = p.get("title") or ""
-    return {"video": "/files/out/" + name + ".mp4", "title": title, "description": description(info, title, start, creator), "music": getattr(job, "music", None)}
+    EXPORTS[review_id] = {"base": basep, "dir": review_dir, "name": name, "title": title,
+                          "description": description(info, title, start, creator), "music": getattr(job, "music", None),
+                          "enhance": bool(p.get("enhance")), "quality": p.get("vsr_quality") or "medium",
+                          "strength": float(p.get("vsr_strength", 0.7)), "created": time.time()}
+    return {"review_id": review_id, "preview": f"/files/work/exports/{review_id}/standard_preview.mp4",
+            "enhanced_preview": f"/files/work/exports/{review_id}/enhanced_preview.mp4" if enhanced_preview else None,
+            "title": title, "description": EXPORTS[review_id]["description"], "music": getattr(job, "music", None)}
+
+def do_export(job, p):
+    item = EXPORTS.get(p.get("review_id"))
+    if not item: raise RuntimeError("This render review expired. Render the clip again.")
+    choice = p.get("choice")
+    if choice not in ("standard", "enhanced") or (choice == "enhanced" and not item["enhance"]):
+        raise RuntimeError("Choose an available export version")
+    destination = os.path.join(OUT, item["name"] + ("_enhanced" if choice == "enhanced" else "") + ".mp4")
+    if choice == "enhanced":
+        job.log("Enhancing the full video with NVIDIA VSR ...")
+        enhance_cmd = [PY, os.path.join(ROOT, "scripts", "enhance_vsr.py"), item["base"], destination,
+                       "--quality", item["quality"], "--strength", str(item["strength"])]
+        A.run(enhance_cmd, lambda m: job.log(m[:110]))
+    else:
+        shutil.copy2(item["base"], destination)
+    item["selected"] = choice
+    item["video"] = "/files/out/" + os.path.basename(destination)
+    return {"video": item["video"], "title": item["title"], "description": item["description"], "music": item["music"], "choice": choice}
 
 # ---------- live mode: rolling buffer + AI moment detection (see live.py) ----------
 PIPE_LOCK = threading.Lock()
@@ -145,7 +185,7 @@ def upload(m, privacy):
     else: po.update(status="error", error=(r.stderr or r.stdout).strip().splitlines()[-1][:200] if (r.stderr or r.stdout).strip() else "upload failed")
 
 def pipeline_legacy(live, m):
-    """auto: moment -> 40 s Short (blur-fit, captions, hook) -> viral-style title/description -> (optional) upload"""
+    """auto: moment -> 60 s Short (blur-fit, captions, hook) -> viral-style title/description -> (optional) upload"""
     o = live.opts
     if not o["render"]: return
     sc = m.get("virality")
@@ -158,8 +198,8 @@ def pipeline_legacy(live, m):
         ch = live.channel or "streamer"
         info = {"title": f"{ch}-{m['id']}", "uploader": ch, "extractor": "twitch", "webpage_url": live.url, "id": m["id"], "channel_url": live.url}
         job = Job("auto")
-        res = do_render(job, {"source": live.url, "info": info, "local_file": m["file"], "start": 0, "dur": 40, "mode": "blur",
-                              "overlay": m.get("hook") or "", "title": m["title"], "creator": ch, "music": "auto", "words_file": m.get("words_file"), "lang": o.get("lang") or "auto", "game_subs": o.get("game_subs"), "text": m.get("text", ""), "virality": m.get("virality"), "claim_free_only": o.get("claim_free")})
+        res = do_render(job, {"source": live.url, "info": info, "local_file": m["file"], "start": 0, "dur": 60, "mode": "auto",
+                              "overlay": m.get("hook") or "", "title": m["title"], "creator": ch, "music": "auto", "words_file": m.get("words_file"), "lang": o.get("lang") or "auto", "caption_style": o.get("caption_style") or "source", "game_subs": o.get("game_subs"), "text": m.get("text", ""), "virality": m.get("virality"), "claim_free_only": o.get("claim_free")})
         meta = A.llm_meta(m.get("text", ""), ch, live.url) or {}
         title = meta.get("title") or m["title"]; tags = meta.get("tags") or ["gta6", "gta6gameplay", "shorts"]
         desc = (meta.get("description") or title) + f"\n\nClip from {ch}'s stream: {live.url}\nCredit: {ch}\nNot affiliated with Rockstar Games / Take-Two.\n#shorts #gta6 #gta6gameplay #gta6launch"
@@ -186,7 +226,7 @@ def pipeline(live, m):
     try: dur = V2.media_duration(m["file"])
     except Exception as e: m["state"] = "render_failed"; m["post"] = {"status": "error", "error": f"unreadable moment file: {e}"}; return
     m["state"] = "planning"; m["post"] = {"status": "planning"}
-    lang = MD.detect_language(m.get("text") or "")
+    lang = "ne" if o.get("lang") == "ne" else MD.detect_language(m.get("text") or "")
     plan = V2.make_plan(words, m.get("peak_rel", 28.0), dur, cfg, lang, topic["game"] if topic["verified"] else None, video=m["file"])
     m["plan"] = plan; m["state"] = plan["state"]; m["virality"] = plan.get("editorial_quality")
     if plan.get("title_hint"): m["title"] = plan["title_hint"]
@@ -201,9 +241,9 @@ def pipeline(live, m):
     if plan["state"] != "planned" or not cfg["auto_approve"]:
         D.set_state(row, "needs_review"); m["state"] = "needs_review"
         m["post"] = {"status": "needs_review", "note": ("awaiting your approval: " + "; ".join(plan.get("reasons", []))[:240])}; return
-    approve_moment(live, m, plan, None, force=False)
+    approve_moment(live, m, plan, None, force=False, caption_style=o.get("caption_style") or "source")
 
-def approve_moment(live, m, plan, preset, force=False, face=None, gx="0.5"):
+def approve_moment(live, m, plan, preset, force=False, face=None, gx="0.5", caption_style="source"):
     """render the (possibly user-adjusted) plan; the quality gate decides final/ vs review/"""
     cfg, words, src, topic, creator = _live_ctx(live, m); o = live.opts
     if "registry_id" not in m:
@@ -215,7 +255,7 @@ def approve_moment(live, m, plan, preset, force=False, face=None, gx="0.5"):
     ctx = {"cfg": cfg, "plan": plan, "words": words, "src": m["file"], "base": base, "preset": preset or cfg["framing"]["default"], "face": face, "gx": gx, "words_file": m.get("words_file"),
            "source": src, "topic": topic, "creator": creator, "abs_t0": m["src_t0"], "claimed": True, "registry": None, "wall": m.get("wall"), "privacy": o.get("privacy", "public"),
            "rank_score": m.get("score"), "warnings": m.get("warn", []), "game_subs": o.get("game_subs", False), "claim_free_only": o.get("claim_free", False), "recent_music": RECENT_MUSIC[-3:],
-           "source_words": words, "source_words_file": m.get("words_file"), "source_ts": None, "lang": MD.detect_language(m.get("text") or "")}
+           "source_words": words, "source_words_file": m.get("words_file"), "source_ts": None, "lang": "ne" if o.get("lang") == "ne" else MD.detect_language(m.get("text") or ""), "caption_style": caption_style or o.get("caption_style") or "source"}
     ctx = V2.finish_edit(ctx, log=lambda x: None, force=force)
     m["state"] = ctx["state"]; m["qa"] = ctx.get("qa")
     D.set_state(m["registry_id"], {"ready": "ready", "needs_review": "needs_review", "render_failed": "render_failed"}.get(ctx["state"], "needs_review"))
@@ -231,6 +271,7 @@ SETTINGS_RULES = {("thresholds", "hook"): (0, 10), ("thresholds", "clarity"): (0
                   ("edit", "min_len"): (3, 30), ("edit", "max_len"): (10, 60), ("edit", "max_time_to_payoff"): (3, 40)}
 SETTINGS_BOOL = {("auto_approve",), ("planner", "enabled"), ("qa", "visual_check")}
 PRESETS = ("context", "gameplay", "gameplay_facecam")
+CAPTION_STYLES = ("source", "en", "hi", "ne_script", "ne_roman", "ne_both")
 
 def find_moment(live_id, mid):
     l = LIVES.get(live_id); m = next((x for x in (l.w.moments if l else []) if x["id"] == mid), None)
@@ -264,14 +305,41 @@ def save_settings(p):
 
 def plan_update(live, m, p):
     cfg, words, src, topic, creator = _live_ctx(live, m); dur = V2.media_duration(m["file"]); base = m.get("plan") or {}
-    plan = V2.manual_plan(words, float(p["start"]), float(p["end"]), dur, cfg, base=base)
+    start = float(p["start"])
+    target = p.get("target_duration")
+    if target is not None:
+        target = float(target); lo, hi = cfg["edit"]["min_len"], cfg["edit"]["max_len"]
+        if not E.finite(target) or not lo <= target <= hi: raise ValueError(f"target duration must be {lo:g}-{hi:g} seconds")
+        clean = E.clean_words(words); segs = [dict(g) for g in base.get("segments") or []]
+        current = sum(g["end"] - g["start"] for g in segs)
+        if not segs: raise ValueError("there is no planned edit to resize")
+        delta = target - current
+        if delta < -0.02:
+            remove = -delta
+            while remove > 0.02 and len(segs) > 1 and remove >= segs[0]["end"] - segs[0]["start"] - 0.02:
+                remove -= segs[0]["end"] - segs[0]["start"]; segs.pop(0)
+            if remove > 0.02:
+                g = segs[0]; old = g["start"]
+                g["start"] = E.snap_start(clean, min(g["end"] - 0.05, old + remove), cfg, dur)
+        elif delta > 0.02:
+            g = segs[-1]; g["end"] = E.snap_end(clean, min(dur, g["end"] + delta), cfg, dur)
+        segs = E.validate_segments(segs, dur, cfg)
+        plan = dict(base); plan.update(segments=segs, planner="manual", decision="review", state="needs_review", edited_by_user=True)
+        plan["reasons"] = list(base.get("reasons") or [])
+        actual = sum(g["end"] - g["start"] for g in plan["segments"])
+        plan["target_duration"] = target
+        plan["reasons"].append(f"target {target:.1f}s; speech-safe edit is {actual:.1f}s")
+        if E.finite(plan.get("payoff_time")): plan["time_to_payoff"] = round(plan["payoff_time"] - plan["segments"][0]["start"], 2)
+    else:
+        plan = V2.manual_plan(words, start, float(p["end"]), dur, cfg, base=base)
+        plan.pop("target_duration", None)
     if p.get("opening_text") is not None: plan["opening_text"] = (str(p["opening_text"]).strip()[:80] or None)
     m["plan"] = plan; m["state"] = "needs_review"; m["post"] = {"status": "needs_review", "note": "timing changed by you: approve to render"}
     return plan
 
-def do_approve(live, m, preset, force):
+def do_approve(live, m, preset, force, caption_style="source"):
     try:
-        approve_moment(live, m, m["plan"], preset, force=force)
+        approve_moment(live, m, m["plan"], preset, force=force, caption_style=caption_style)
     except Exception as e:
         m["state"] = "render_failed"; m["post"] = {"status": "error", "error": str(e)[:300]}
 
@@ -326,7 +394,7 @@ class H(BaseHTTPRequestHandler):
             import analytics; return s.send_json(analytics.report())
         if path == "/api/settings":
             c = C.load(); return s.send_json({k: c[k] for k in ("thresholds", "edit", "framing", "safe_area", "qa", "planner", "auto_approve")} | {"presets": list(PRESETS)})
-        if path == "/api/health": return s.send_json({t: bool(shutil.which(t)) for t in ("ffmpeg", "yt-dlp", "whisper-cli", "streamlink")} | {"model": os.path.exists(A.MODEL)})
+        if path == "/api/health": return s.send_json({t: bool(shutil.which(t)) for t in ("ffmpeg", "yt-dlp", "whisper-cli", "streamlink")} | {"model": os.path.exists(A.MODEL), "nvidia_vsr": bool(importlib.util.find_spec("nvvfx") and importlib.util.find_spec("torch") and shutil.which("nvidia-smi"))})
         s.send_json({"error": "not found"}, 404)
     def do_POST(s):
         if not s.local_ok() or "json" not in (s.headers.get("Content-Type") or ""): return s.send_json({"error": "forbidden"}, 403)
@@ -338,7 +406,12 @@ class H(BaseHTTPRequestHandler):
                 spawn(do_analyze, j, p["url"].strip(), float(rs) if rs not in (None, "") else None, float(re_) if re_ not in (None, "") else None, p.get("lang"))
                 return s.send_json({"job": j.id})
             if path == "/api/render":
+                if p.get("caption_style") not in (None, *CAPTION_STYLES): return s.send_json({"error": "unknown caption style"}, 400)
+                if p.get("enhance") and not (importlib.util.find_spec("nvvfx") and importlib.util.find_spec("torch") and shutil.which("nvidia-smi")):
+                    return s.send_json({"error": "NVIDIA VSR is unavailable. Install the NVIDIA VFX bindings and CUDA-enabled PyTorch, and check the NVIDIA driver."}, 400)
                 j = Job("render"); spawn(do_render, j, p); return s.send_json({"job": j.id})
+            if path == "/api/export":
+                j = Job("export"); spawn(do_export, j, p); return s.send_json({"job": j.id})
             if path == "/api/live/start":
                 u = p.get("url", "").strip()
                 if not A.ok_url(u): return s.send_json({"error": "Paste a YouTube or Twitch link"}, 400)
@@ -346,7 +419,9 @@ class H(BaseHTTPRequestHandler):
                 if not shutil.which("streamlink"): return s.send_json({"error": "streamlink not installed"}, 400)
                 for x in LIVES.values():
                     if x.url == u and x.w.status not in ("stopped", "error", "stream ended"): return s.send_json({"live": x.id, "chat": bool(x.chat_path), "reused": True})
-                opts = {"render": bool(p.get("auto_render", True)), "post": bool(p.get("auto_post", False)), "min": float(p.get("min") or 5), "privacy": p.get("privacy") or "public", "claim_free": bool(p.get("claim_free_only")), "game": (p.get("game") or "").strip(), "lang": p.get("lang") or "auto", "game_subs": bool(p.get("game_subs"))}
+                caption_style = p.get("caption_style") or "source"
+                if caption_style not in CAPTION_STYLES: return s.send_json({"error": "unknown caption style"}, 400)
+                opts = {"render": bool(p.get("auto_render", True)), "post": bool(p.get("auto_post", False)), "min": float(p.get("min") or 5), "privacy": p.get("privacy") or "public", "claim_free": bool(p.get("claim_free_only")), "game": (p.get("game") or "").strip(), "lang": p.get("lang") or "auto", "caption_style": caption_style, "game_subs": bool(p.get("game_subs"))}
                 l = Live(u, m.group(1).lower() if m else None, float(p.get("sens") or 3.0), opts)
                 return s.send_json({"live": l.id, "chat": bool(m)})
             if path == "/api/post":
@@ -373,9 +448,11 @@ class H(BaseHTTPRequestHandler):
                     return s.send_json({"ok": True})
                 if not m["plan"].get("segments"): return s.send_json({"error": "this moment has no edit to render"}, 400)
                 preset = p.get("preset") or C.load()["framing"]["default"]
-                if preset not in PRESETS and preset not in ("blur", "center", "auto", "stack"): return s.send_json({"error": "unknown framing preset"}, 400)
+                if preset not in PRESETS and preset not in ("blur", "center", "auto", "stack", "manual"): return s.send_json({"error": "unknown framing preset"}, 400)
+                caption_style = p.get("caption_style") or "source"
+                if caption_style not in CAPTION_STYLES: return s.send_json({"error": "unknown caption style"}, 400)
                 m["plan"]["approved_by"] = "user"   # an explicit human approval of a review-state plan; the quality gate still decides final/ vs review/
-                threading.Thread(target=do_approve, args=(l, m, preset, True), daemon=True).start(); return s.send_json({"ok": True})
+                threading.Thread(target=do_approve, args=(l, m, preset, True, caption_style), daemon=True).start(); return s.send_json({"ok": True})
             if path.startswith("/api/live/stop/"):
                 l = LIVES.get(path.split("/")[-1]); l and l.end(); return s.send_json({"ok": True})
         except Exception as e:
@@ -406,8 +483,11 @@ def _shutdown(*_):
 
 if __name__ == "__main__":
     import signal
-    subprocess.run(["pkill", "-f", "streamlink.*--output|streamlink.* -O "], capture_output=True)       # leftovers from a previous crashed run
+    # On macOS/Linux, stop streamlink children left behind by a crashed run.
+    # pkill is not available on Windows; live subprocesses are managed by Live.end().
+    if os.name != "nt":
+        subprocess.run(["pkill", "-f", "streamlink.*--output|streamlink.* -O "], capture_output=True)
     for d in glob.glob(os.path.join(WORK, "live_buf_*")): shutil.rmtree(d, ignore_errors=True)
     signal.signal(signal.SIGTERM, _shutdown); signal.signal(signal.SIGINT, _shutdown)   # stopping the app also stops all watchers
-    print(f"Clip Studio on http://127.0.0.1:{PORT}  (Ctrl-C to quit)")
+    print(f"JClipper on http://127.0.0.1:{PORT}  (Ctrl-C to quit)")
     Quiet((HOST, PORT), H).serve_forever()

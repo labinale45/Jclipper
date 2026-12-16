@@ -1,129 +1,163 @@
 <div align="center">
 
-<img src="docs/assets/social-preview.png" alt="Clip Studio: a 3-hour live stream to one tight vertical Short" width="720">
+<img src="docs/assets/social-preview.png" alt="JClipper video editing workspace" width="720">
 
-# Clip Studio
+# JClipper
 
-### Free, open-source AI clipper that turns live streams into tightly edited YouTube Shorts
+### A local video workspace for finding, shaping, captioning, and exporting short clips
 
-Watches Twitch and YouTube live streams, **plans the edit around the payoff**, renders captioned 1080×1920 vertical video, and checks quality before anything reaches your output folder. Local, free tools. Hindi and English captions. It never uploads unless you do.
+Analyze Twitch or YouTube VODs, monitor live streams, choose the moments to keep, set your own framing and caption layout, then review a preview before exporting. JClipper supports vertical video, English and Hindi captions, Nepali and mixed Nepali-English caption styles, and optional NVIDIA Video Super Resolution previews on supported Windows systems.
 
-[![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
-[![Python 3.10+](https://img.shields.io/badge/python-3.10%2B-3776AB.svg)](https://www.python.org)
-[![Tests](https://img.shields.io/badge/tests-55%20passing-brightgreen.svg)](tests)
-[![Runs locally](https://img.shields.io/badge/runs-100%25%20local-black.svg)](#how-it-works)
-[![Website](https://img.shields.io/badge/site-motion%20demo-FF4B2B.svg)](https://gaur-adi.github.io/clip-studio/)
-
-[**Website and motion demo**](https://gaur-adi.github.io/clip-studio/) · [How it works](docs/ENGINE.md) · [Quick start](#quick-start) · [FAQ](#faq)
+[Quick start](#quick-start) · [Features](#what-jclipper-does) · [Legal and responsible use](#legal-and-responsible-use) · [Troubleshooting](#troubleshooting)
 
 </div>
 
 ---
 
-## What is Clip Studio?
+## What JClipper does
 
-Clip Studio is a **live stream clipper**: a local web app that finds the best moments in a Twitch or YouTube live stream or VOD and turns them into **YouTube Shorts** (also usable for Instagram Reels and TikTok after you export). Unlike tools that cut a fixed window around a loud moment, it reads the timestamped transcript, picks the **setup, payoff and reaction**, trims dead air, snaps cuts to speech boundaries, and rejects moments that are still weak after editing.
+- **Analyze VODs:** inspect a Twitch or YouTube recording, identify candidate moments, and review their transcripts and scores.
+- **Watch live streams:** monitor stream activity and audio, then review detected moments before rendering.
+- **Edit before export:** adjust the clip timing, video framing, facecam and gameplay focus, caption position, music, and caption style in the browser UI.
+- **Render vertical clips:** produce 1440 × 2560 video with captions and optional facecam layouts.
+- **Review both quality options:** on a supported NVIDIA Windows setup, prepare a standard/enhanced comparison and choose which version to export.
+- **Keep control:** rendered files are saved locally. Uploading is a separate optional action and is never required for local editing.
 
-It runs on your own machines: a rolling buffer instead of full recordings, a local LLM through [Ollama](https://ollama.com), speech recognition on your Mac, and ffmpeg for rendering. No subscription, no cloud upload.
-
-## Real Shorts made with it
-
-These are public Shorts produced with earlier versions of this workflow (click a thumbnail to watch). The newer edit-planning engine described below was validated on a real clip, with before/after renders, rather than on a large published batch.
-
-<table><tr><td align="center" width="25%"><a href="https://www.youtube.com/shorts/gFTFD-ljBS0"><img src="https://i.ytimg.com/vi/gFTFD-ljBS0/hqdefault.jpg" width="170" alt="Short: एक गलत Turn… और फिर Panic 😭 | GTA 6"></a><br><sub>एक गलत Turn… और फिर Panic 😭 | GTA 6</sub></td><td align="center" width="25%"><a href="https://www.youtube.com/shorts/FYQ5lZLApS4"><img src="https://i.ytimg.com/vi/FYQ5lZLApS4/hqdefault.jpg" width="170" alt="Short: सोचा छुप जाऊँगा… हेलीकॉप्टर अभी भी पीछे "></a><br><sub>सोचा छुप जाऊँगा… हेलीकॉप्टर अभी भी पीछे है 🚁 |</sub></td><td align="center" width="25%"><a href="https://www.youtube.com/shorts/577Y_pYcmTk"><img src="https://i.ytimg.com/vi/577Y_pYcmTk/hqdefault.jpg" width="170" alt="Short: Florida Drivers Are a Different Breed 😂 "></a><br><sub>Florida Drivers Are a Different Breed 😂 | GTA </sub></td><td align="center" width="25%"><a href="https://www.youtube.com/shorts/f6Iocca-Bp8"><img src="https://i.ytimg.com/vi/f6Iocca-Bp8/hqdefault.jpg" width="170" alt="Short: Delivery Partner को हाथ मत लगाना 😂 | GTA"></a><br><sub>Delivery Partner को हाथ मत लगाना 😂 | GTA 6</sub></td></tr><tr><td align="center" width="25%"><a href="https://www.youtube.com/shorts/8Fx1_JGpIaw"><img src="https://i.ytimg.com/vi/8Fx1_JGpIaw/hqdefault.jpg" width="170" alt="Short: बैंक जाना था… रास्ते में ही Chaos हो गया"></a><br><sub>बैंक जाना था… रास्ते में ही Chaos हो गया 😂 | G</sub></td><td align="center" width="25%"><a href="https://www.youtube.com/shorts/ZlJbxoKrVU4"><img src="https://i.ytimg.com/vi/ZlJbxoKrVU4/hqdefault.jpg" width="170" alt="Short: ये Vice City है या मुंबई का Traffic? 😂 |"></a><br><sub>ये Vice City है या मुंबई का Traffic? 😂 | GTA 6</sub></td><td align="center" width="25%"><a href="https://www.youtube.com/shorts/mEO6OHScHfY"><img src="https://i.ytimg.com/vi/mEO6OHScHfY/hqdefault.jpg" width="170" alt="Short: He Was NOT Ready for This 😱 | GTA 6"></a><br><sub>He Was NOT Ready for This 😱 | GTA 6</sub></td><td align="center" width="25%"><a href="https://www.youtube.com/shorts/8fffTPlrt6E"><img src="https://i.ytimg.com/vi/8fffTPlrt6E/hqdefault.jpg" width="170" alt="Short: Mission साफ है: पैसा कमाना है 💰 | GTA 6"></a><br><sub>Mission साफ है: पैसा कमाना है 💰 | GTA 6</sub></td></tr></table>
-
-> The footage belongs to the streamers and game publishers. These clips were published with commentary and credit; this repository contains no streamer footage.
-
-## Features
-
-| | |
-|---|---|
-| **Edit planning** | An LLM reads the full timestamped transcript and returns segments, reasons and verbatim evidence quotes that are verified against what was said. |
-| **Honest scoring** | Hook, clarity, payoff and energy are scored separately and gated independently. Loud energy cannot rescue a clip with no ending. |
-| **Speech-safe cuts** | Boundaries never land inside a word. A late payoff is tightened closer to its setup (flagged for review). |
-| **Vertical framing presets** | `context`, `gameplay`, `gameplay + facecam`, with phone safe areas so captions avoid the Shorts UI. |
-| **Hindi and English captions** | Word-timed captions via Qwen3-ASR (forced alignment) with whisper.cpp fallback, Devanagari shaping, remapped through the same cut map. |
-| **Quality gate** | Resolution, duration, black or silent frames, caption bounds, face overlap, duplicate intervals. Failing clips go to `review/`, not `final/`. |
-| **Live watching** | Rolling buffer, audio/motion/chat-spike detection, several streams at once, automatic moment cutting. |
-| **Review UI** | Per-moment scores, evidence, vision check and reasons; adjust timing and framing, approve or reject. |
-| **Duplicate protection** | An atomic SQLite registry stops the same stretch of a stream being clipped twice. |
-| **Analytics importer** | Import a YouTube Studio CSV and compare viewer retention with edit length, time-to-payoff and scores. |
-| **Fails safe** | No transcript, model down or invalid answer means the clip waits for review with no invented score. |
-
-## How it works
-
-```
-live stream / VOD
-   -> rolling buffer + spike detection (audio, motion, chat)
-   -> word-timed transcript (Qwen3-ASR or whisper.cpp)
-   -> edit plan (LLM): segments, named scores, verified quotes
-   -> gate + speech-safe snapping + tightening + optional vision payoff check
-   -> duplicate claim
-   -> render 1080x1920: framing preset, captions, optional music
-   -> quality gate -> final/ (ready) or review/ (needs a human)
-```
-
-Full details, module map and rules: [`docs/ENGINE.md`](docs/ENGINE.md).
+Automatic analysis is a starting point. Review every transcript, cut, title, caption, and export yourself. Scores are editorial aids and do not predict reach or guarantee results.
 
 ## Quick start
 
-```bash
-git clone https://github.com/gaur-adi/clip-studio.git && cd clip-studio
-python3 -m venv .venv && .venv/bin/pip install -r requirements.txt
-echo "http://YOUR-LLM-HOST:11434" > ollama_host.txt     # your Ollama URL
-echo "gemma4:12b" > ollama_model.txt                     # any capable (ideally vision) model
-./run_app.sh                                              # http://127.0.0.1:8765 (local only)
+### Requirements
+
+- Windows 10/11, macOS, or Linux
+- Node.js 20 or newer
+- Python 3.10 or newer
+- `ffmpeg` and `ffprobe` available on `PATH` for rendering
+- Network access for the first Python dependency install and for retrieving online media
+
+For automatic speech recognition, install `whisper-cli` (whisper.cpp) and a compatible model. For edit planning and title suggestions, configure an Ollama server and model. The web app can start without these optional integrations, but analysis features that depend on a missing tool will not work.
+
+### Start the development server
+
+From the JClipper project folder:
+
+**Windows PowerShell** (works when PowerShell blocks the `npm.ps1` shim):
+
+```powershell
+npm.cmd run dev
 ```
 
-Paste a Twitch or YouTube link, or start a live watcher, then review and approve moments in the UI.
+**Command Prompt, macOS, or Linux:**
 
-**Requirements:** Python 3.10+, `ffmpeg` and `ffprobe`, `streamlink`, `yt-dlp`, `whisper-cpp`, and an [Ollama](https://ollama.com) host. Developed and tested on macOS; the rendering, planning and tests are plain Python and ffmpeg. Optional: Qwen3-ASR environment (`scripts/asr_server.py`) and `fribidi` for Devanagari captions.
-
-**Configuration:** defaults live in [`app/config.py`](app/config.py); override anything in a root `config.json` (thresholds, edit limits, default framing) or from the UI settings.
-
-**Tests:**
-```bash
-cd tests && ../.venv/bin/python -m unittest discover -p "test_*.py"
+```sh
+npm run dev
 ```
 
-## FAQ
+On first run, JClipper creates `.venv` and installs the Python packages in `requirements.txt`. When the terminal prints the local address, open it in your browser. The default is `http://127.0.0.1:8765`; if that port is busy, the launcher tries `8766`. Stop the server with **Ctrl+C**.
 
-**How do I turn a Twitch or YouTube live stream into Shorts for free?**
-Run Clip Studio locally, paste the stream link, and approve the moments it plans. Everything it uses is free software.
+To select a different port:
 
-**Does it work with Hindi streams?**
-Yes. Captions are Hindi and English with correct Devanagari shaping, and the planner works on mixed Hindi-English speech.
+```powershell
+$env:PORT = "8770"
+npm.cmd run dev
+```
 
-**Does it upload to YouTube for me?**
-Only if you set up the optional uploader yourself ([`docs/YOUTUBE_SETUP.md`](docs/YOUTUBE_SETUP.md)) and trigger it. By default nothing is uploaded or published.
+The server binds to `127.0.0.1` by default, so it is available only from the same computer.
 
-**Do I need a GPU?**
-The language model runs through Ollama, so a GPU machine is best; it can be a different computer on your network. Rendering uses ffmpeg.
+### Optional setup
 
-**Is it guaranteed to make viral clips?**
-No. The scores are editorial checks, not predictions of views. Use the analytics importer to compare real results with your edit choices.
+**Ollama:** install Ollama, download a model that fits your machine, and set `OLLAMA_HOST` and `OLLAMA_MODEL` in the environment before starting JClipper. You can also use the project’s `ollama_host.txt` and `ollama_model.txt` settings. A remote Ollama host receives the prompts and transcript material sent to it for planning; use a host you trust.
 
-**Can I clip any streamer?**
-Only clip content you have permission to reuse, follow the platform's and game publisher's policies, and add real commentary.
+**Whisper.cpp:** make `whisper-cli` available on `PATH` or use the project’s supported local setup. Nepali speech recognition uses a multilingual Whisper model; select the Nepali language and desired output style in the UI. Caption choices include Devanagari, Romanized Nepali, or both. Font shaping depends on the fonts and shaping libraries installed on your system.
 
-## Documentation
+**NVIDIA enhancement (optional):** install the NVIDIA Video Effects SDK and its supported Video Super Resolution feature for your Windows architecture and GPU, then install the optional Python dependencies:
 
-- [Engine design and rules](docs/ENGINE.md)
-- [Manual command-line workflow](docs/MANUAL_WORKFLOW.md)
-- [YouTube upload setup (optional)](docs/YOUTUBE_SETUP.md)
-- [Docker (optional)](docs/DOCKER.md)
-- [Third-party notices](THIRD_PARTY.md)
+```powershell
+.\.venv\Scripts\python.exe -m pip install -r requirements-vsr.txt
+```
 
-## Contributing
+Restart JClipper. The enhancement controls become available when the feature is detected. JClipper prepares a comparison preview; you choose standard or enhanced output before export. This is NVIDIA Video Super Resolution, not DLSS. SDK availability and supported hardware depend on NVIDIA’s current distribution and compatibility requirements.
 
-Issues and pull requests are welcome; see [CONTRIBUTING.md](CONTRIBUTING.md).
+## Typical workflow
 
-## License
+1. Start JClipper and open the local address shown in the terminal.
+2. Paste a VOD link or select a local clip, then choose the speech language and analysis range.
+3. Review the candidate moments, transcript, and suggested edit. Network access to the source site is needed for remote media; source-site restrictions may prevent retrieval.
+4. Set framing and caption options. Use the layout editor to position the camera crop, gameplay focus, and captions.
+5. Render a preview. If NVIDIA enhancement is available and selected, compare the standard and enhanced previews.
+6. Choose the version to export and review the resulting MP4 before sharing it.
 
-[MIT](LICENSE) © 2026 Aditya Gaur. Third-party components and model licenses are listed in [THIRD_PARTY.md](THIRD_PARTY.md). The license covers this code only, not the streams, games or music you process.
+## Configuration and files
 
-## Responsible use
+- Application defaults: [`app/config.py`](app/config.py)
+- Optional overrides: root `config.json`
+- Ollama settings: `OLLAMA_HOST`, `OLLAMA_MODEL`, or the corresponding local text files
+- Working files: `work/`
+- Finished exports: `out/` and review/final folders used by the workflow
+- Logs: `logs/`
+- NVIDIA enhancement dependencies: [`requirements-vsr.txt`](requirements-vsr.txt)
 
-Respect streamers, game publishers and platform rules. Credit the creator, add real commentary, avoid misleading titles, and do not republish content you lack rights to.
+Treat source videos, transcripts, export files, and credentials as private. The app binds to localhost by default, but files in the project’s output folders are still accessible to local users and programs with access to your account. Do not expose the server to a network unless you have added appropriate access controls.
 
-<sub>Keywords: YouTube Shorts clipper, live stream clipper, Twitch clip to Shorts, AI video clipper, auto highlights, stream highlights generator, vertical video editor, Ollama, whisper, Hindi captions, open source.</sub>
+## Legal and responsible use
+
+JClipper is a tool. Its MIT license applies to this project’s code; it does not grant rights to any video, stream, game, music, voice, image, or other material you process or export. You are responsible for your use of the software and the media you provide to it.
+
+Before publishing or monetizing a clip:
+
+1. **Identify the rights holders.** A streamer may not own every element in a broadcast; background music, game footage, overlays, guests’ voices, and other material can have separate rights.
+2. **Get permission or a license when needed.** Keep a copy of the permission and note which content, edits, platforms, territory, duration, and monetization it covers. Confirm that the person granting permission can grant the necessary rights.
+3. **Check platform and publisher terms.** Permission from a streamer may not cover game publisher assets, music, or other third-party content. Follow the applicable platform rules and game publisher policies.
+4. **Use properly licensed music and assets.** Verify that the license covers the intended platform and monetization. Keep license records and attribution requirements with the project.
+5. **Review the final clip.** Check captions, names, context, privacy, and any claims in the title or description. Attribution is good practice, but it does not itself provide permission.
+6. **Keep evidence.** Store permission messages, license terms, source URLs, creator details, and the date and scope of approval with your project records.
+
+Copyright exceptions such as fair use or fair dealing depend on the facts and the law that applies to you; no fixed clip length, credit line, or amount of editing guarantees an exception. Content platforms may still issue automated claims or restrictions. When rights are unclear or a dispute arises, pause publication and consult a qualified lawyer in the relevant jurisdiction. This section is general information, not legal advice.
+
+References: [U.S. Copyright Office: obtaining permission](https://www.copyright.gov/circs/m10.pdf), [U.S. Copyright Office: fair use FAQ](https://www.copyright.gov/help/faq/faq-fairuse.html), and [YouTube copyright tips](https://support.google.com/youtube/answer/12361994?hl=en). These references do not replace local legal advice.
+
+## Troubleshooting
+
+### The browser says it cannot reach the site
+
+Keep the terminal running. Open the exact `http://127.0.0.1:PORT` address printed by the launcher. If the selected port is occupied, stop the other local server or set `PORT` to a free port and start again.
+
+### `npm` is blocked in PowerShell
+
+Run `npm.cmd run dev` instead of `npm run dev`.
+
+### Analysis says a tool is missing
+
+Check the health indicators in JClipper and install the reported dependency. Rendering requires `ffmpeg` and `ffprobe`; remote VOD retrieval requires network access and a compatible downloader; transcription requires a supported ASR engine and model; LLM planning requires a reachable Ollama server and configured model.
+
+### A YouTube or Twitch URL cannot be downloaded
+
+Check the URL in a browser, update the downloader installed in `.venv`, and verify network/firewall access. The source site may restrict the request or require a supported login/cookie configuration. Do not try to bypass access controls or download media you are not authorized to use.
+
+### Nepali characters render as boxes
+
+Install a font containing Devanagari glyphs and the platform’s text shaping support, then restart the app. Try a Romanized Nepali caption style as a fallback. The selected caption font must be available to the renderer, not only the browser.
+
+## Development and checks
+
+The development server is started with `npm.cmd run dev` on Windows PowerShell or `npm run dev` in other shells. Python dependencies are listed in [`requirements.txt`](requirements.txt). Optional VSR dependencies are separate so they do not require a large CUDA/PyTorch installation for ordinary editing.
+
+Run the Python unit tests from the project root:
+
+```powershell
+.\.venv\Scripts\python.exe -m unittest discover -s tests -p "test_*.py"
+```
+
+```sh
+.venv/bin/python -m unittest discover -s tests -p 'test_*.py'
+```
+
+See [`docs/ENGINE.md`](docs/ENGINE.md) for the module map and pipeline details, [`docs/MANUAL_WORKFLOW.md`](docs/MANUAL_WORKFLOW.md) for command-line workflows, and [`CONTRIBUTING.md`](CONTRIBUTING.md) for contribution guidelines.
+
+## Project license
+
+JClipper’s original project code is distributed under the [MIT License](LICENSE). Copyright notices and license terms for third-party software, models, and fonts remain separate; see [`THIRD_PARTY.md`](THIRD_PARTY.md). The project license does not cover user media or any output rights.
+
+## Security and privacy reports
+
+Do not post API keys, OAuth tokens, private video URLs, or unredacted logs in an issue. Revoke any credential that may have been exposed. Report security issues privately through the repository’s GitHub security advisory feature.

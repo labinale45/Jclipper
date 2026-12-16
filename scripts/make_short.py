@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""One-shot pipeline: cut (edit segments) -> reframe 1080x1920 -> timed captions + short opening line -> optional music -> MP4 (+ <out>.render.json report).
+"""One-shot pipeline: cut (edit segments) -> reframe 1440x2560 -> animated timed captions + short opening line -> optional music -> MP4 (+ <out>.render.json report).
   make_short.py SRC.mp4 --plan plan.json  [--mode context|gameplay|gameplay_facecam] [--words-file source_words.json] [-o out.mp4]
   make_short.py SRC.mp4 --segments "23.4,37.8"        (several: "10,15;21,34" - captions are remapped through the same map)
   make_short.py SRC.mp4 --start 0:41 --dur 32         (legacy single window)
@@ -13,7 +13,9 @@ ap.add_argument("src"); ap.add_argument("--start", default=None); ap.add_argumen
 ap.add_argument("--title", default="", help="short opening context line (shown for the first seconds only)"); ap.add_argument("--banner-secs", type=float, default=None)
 ap.add_argument("--music"); ap.add_argument("--music-db", default="-21"); ap.add_argument("--music-start", default="0")
 ap.add_argument("--mode", default=None); ap.add_argument("--face"); ap.add_argument("--gx", default="0.5")
-ap.add_argument("--lang", default="auto"); ap.add_argument("--game-subs", action="store_true"); ap.add_argument("--words-file"); ap.add_argument("--no-captions", action="store_true")
+ap.add_argument("--caption-y", type=float)
+ap.add_argument("--lang", default="auto"); ap.add_argument("--caption-style", choices=("source", "en", "hi", "ne_script", "ne_roman", "ne_both"), default="source")
+ap.add_argument("--game-subs", action="store_true"); ap.add_argument("--words-file"); ap.add_argument("--no-captions", action="store_true")
 ap.add_argument("--stage", choices=["reframed", "captioned", "final"], default="final"); ap.add_argument("-o", "--out"); ap.add_argument("--work")
 a = ap.parse_args(); cfg = C.load()
 def secs(v):
@@ -35,10 +37,11 @@ r1 = os.path.join(work, f"{name}_1_reframed.mp4"); layout = os.path.join(work, f
 cmd = [py, f"{HERE}/reframe.py", a.src, r1, "--segments", seg_arg, "--gx", a.gx, "--layout-out", layout]
 if a.mode: cmd += ["--mode", a.mode]
 if a.face: cmd += ["--face", a.face]
+if a.caption_y is not None: cmd += ["--caption-y", a.caption_y]
 run(*cmd); cur = r1
 report = {"source": a.src, "source_duration": round(duration, 3), "segments": segs, "edited_duration": round(total, 3), "layout": layout, "captions_events": None, "words_dropped_at_cuts": 0}
 if a.stage != "reframed" and not a.no_captions:
-    r2 = os.path.join(work, f"{name}_2_captioned.mp4"); ccmd = [py, f"{HERE}/captions.py", cur, r2, "--title", a.title, "--lang", a.lang, "--layout", layout]
+    r2 = os.path.join(work, f"{name}_2_captioned.mp4"); ccmd = [py, f"{HERE}/captions.py", cur, r2, f"--title={a.title}", "--lang", a.lang, "--caption-style", a.caption_style, "--layout", layout]
     if a.banner_secs is not None: ccmd += ["--banner-secs", a.banner_secs]
     if a.game_subs: ccmd += ["--game-subs"]
     if a.words_file and os.path.exists(a.words_file):
@@ -49,5 +52,5 @@ if a.stage != "reframed" and not a.no_captions:
 if a.stage == "reframed" or a.stage == "captioned": print("->", cur)
 if a.stage == "final":
     if a.music: run(py, f"{HERE}/mix_music.py", cur, a.music, out, "--music-db", a.music_db, "--music-start", a.music_start)
-    else: run("ffmpeg", "-y", "-loglevel", "error", "-i", cur, "-c:v", "libx264", "-crf", "18", "-preset", "medium", "-c:a", "aac", "-b:a", "192k", "-movflags", "+faststart", out)
+    else: run("ffmpeg", "-y", "-loglevel", "error", "-i", cur, "-c:v", "libx264", "-crf", "16", "-preset", "slow", "-c:a", "aac", "-b:a", "192k", "-movflags", "+faststart", out)
     json.dump(report, open(out + ".render.json", "w"), indent=1, ensure_ascii=False); print("DONE ->", out)

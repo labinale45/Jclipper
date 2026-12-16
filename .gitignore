@@ -20,6 +20,7 @@ dev-previews/
 backup-pre-upgrade-*/
 kdenlive/
 .venv*/
+.tools/
 __pycache__/
 *.pyc
 *.mp4

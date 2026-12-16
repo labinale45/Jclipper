@@ -6,7 +6,7 @@ import json, os, re, statistics, subprocess, sys, glob, shutil
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 WORK = os.path.join(ROOT, "work")
 def _model():
-    for m in (os.environ.get("WHISPER_MODEL"), os.path.join(ROOT, "models", "ggml-large-v3-turbo.bin"), os.path.join(ROOT, "models", "ggml-small.bin"), os.path.join(ROOT, "models", "ggml-base.en.bin")):
+    for m in (os.environ.get("WHISPER_MODEL"), os.path.join(ROOT, "models", "ggml-large-v3-turbo.bin"), os.path.join(ROOT, "models", "ggml-small.bin"), os.path.join(ROOT, "models", "ggml-base.bin"), os.path.join(ROOT, "models", "ggml-base.en.bin")):
         if m and os.path.exists(m): return m
     return os.path.join(ROOT, "models", "ggml-base.en.bin")
 MODEL = _model()            # multilingual (Hindi + English, auto-detected) when ggml-small.bin is present
@@ -195,7 +195,7 @@ def transcribe_segments(wav, start, dur, tmp, lang=None, game=True):
     a second English pass that picks up the GAME's own dialogue (GTA is spoken in English); those lines are tagged game=True and never overlap the streamer's."""
     seg = os.path.join(tmp, "seg.wav"); base = os.path.join(tmp, "seg")
     subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-ss", str(max(start, 0)), "-t", str(dur), "-i", wav, "-ac", "1", "-ar", "16000", seg])
-    q = asr_call(seg)
+    q = None if lang == "ne" else asr_call(seg)      # Qwen3-ASR does not include Nepali; use multilingual Whisper instead
     if q and q["words"]:
         if q.get("language"): LAST_LANG["code"] = {"Hindi": "hi", "English": "en"}.get(q["language"], q["language"])
         return _segments_from_words(q["words"], start)

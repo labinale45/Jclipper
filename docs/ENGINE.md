@@ -1,4 +1,4 @@
-# Clip Studio edit engine (v2)
+# JClipper edit engine (v2)
 
 Live moments are now **planned** instead of rendered as a fixed 40 s window. Nothing here uploads or publishes anything.
 
@@ -25,7 +25,9 @@ optional **vision payoff check** (`app/visual_check.py`) → **duplicate claim**
 - Cuts never land inside a word; captions are remapped through the **same** segment map the renderer uses.
 - No transcript, model down or invalid answers → `needs_review` with no scores (never silently approved, never a neutral default score).
 - Game/topic is verified only from your setting or the stream title. Hashtags and description follow it; no "launch week", "permission" or commentary claims.
-- Framing presets: `context` (full frame over blur), `gameplay` (large crop), `gameplay_facecam` (gameplay + reaction panel). Legacy names `blur/center/auto/stack` still work. Safe areas keep text clear of the phone UI; the banner shows only for the first 2.8 s.
+- Framing presets: `context` (full frame over blur), `gameplay` (large crop), `gameplay_facecam` (facecam above gameplay with captions in the gap). Output is 1440×2560; source downloads can use up to 1440p when available. Captions pop in and shake more on higher-pitched speech. Legacy names `blur/center/auto/stack` still work. Safe areas keep text clear of the phone UI; the banner shows only for the first 2.8 s.
+- During review, set a per-clip target duration within the configured edit limits. Shortening trims the opening segments first to retain the payoff; lengthening extends the final segment. Speech-safe snapping can make the rendered duration differ slightly from the target.
+- Speech language can be set to Nepali + English for mixed clips. Caption style can preserve the recognized script, show Nepali words in Devanagari or Roman letters, or show both lines; English words remain in English. Nepali ASR uses multilingual Whisper because the connected Qwen3-ASR model does not list Nepali among its supported languages.
 
 ## New endpoints (local only)
 `GET /api/settings`, `POST /api/settings` (thresholds, edit limits, auto_approve, default framing), `POST /api/plan/update` (new start/end, speech-safe snapped), `POST /api/approve` (preset), `POST /api/reject`, `GET /api/analytics/report`.

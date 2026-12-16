@@ -32,6 +32,7 @@ def tags_and_hashtags(topic, lang, extra=()):
     else:
         hs.append("#Gaming")                    # unknown game: neutral, never GTA6 by guess
     if lang == "hi": tags += ["Hindi gaming"]; hs.append("#HindiGaming")
+    elif lang == "ne": tags += ["Nepali gaming"]; hs.append("#NepaliGaming")
     for x in extra:
         x = str(x).strip()
         if x and x.lower() not in {t.lower() for t in tags} and len(tags) < 14: tags.append(x[:40])
@@ -56,14 +57,14 @@ def fallback_title(plan, lang):
     wh = (plan.get("what_happens") or "").strip().rstrip(".")
     if wh: return wh[:70]
     q = ((plan.get("evidence") or {}).get("payoff") or {}).get("quote")
-    return (q or ("हिंदी गेमिंग मोमेंट" if lang == "hi" else "Gaming moment"))[:70]
+    return (q or ("नेपाली गेमिङ मोमेन्ट" if lang == "ne" else "हिंदी गेमिंग मोमेंट" if lang == "hi" else "Gaming moment"))[:70]
 
 def llm_title(plan, selected_text, lang, topic, creator, chat=None):
     """specific title + summary from the SELECTED edit (full text, not a truncated source transcript). Returns (title, summary_lines) or (None, None)"""
     if len((selected_text or "").split()) < 3: return None, None          # nothing was said (or no transcript): a model title would be invented from nothing
     chat = chat or A.chat_json
     prompt = ("Write YouTube Shorts metadata for this finished edit. "
-              f"Language of the clip: {'Hindi (write in Devanagari, keep game/brand words in English)' if lang == 'hi' else 'English' if lang == 'en' else 'same as the transcript'}. "
+              f"Language of the clip: {'Nepali (write in Devanagari, keep English/game/brand words as spoken)' if lang == 'ne' else 'Hindi (write in Devanagari, keep game/brand words in English)' if lang == 'hi' else 'English' if lang == 'en' else 'same as the transcript'}. "
               f"Game/topic: {topic['game'] if topic['verified'] else 'unknown (do not guess a game)'}. Creator: {creator['name'] or 'unknown'}.\n"
               f"What happens (editor's note): {plan.get('what_happens') or 'n/a'}\nPayoff line: {((plan.get('evidence') or {}).get('payoff') or {}).get('quote') or 'n/a'}\n"
               f"Selected transcript:\n{selected_text}\n\n"

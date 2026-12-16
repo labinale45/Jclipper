@@ -1,8 +1,8 @@
 services:
-  clipstudio:
+  jclipper:
     build: .
-    image: clipstudio:latest
-    container_name: clipstudio
+    image: jclipper:latest
+    container_name: jclipper
     ports:
       - "127.0.0.1:8765:8765"        # only this computer can open it
     environment:

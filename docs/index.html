@@ -3,14 +3,14 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Clip Studio: free open-source AI clipper for live streams to YouTube Shorts</title>
-<meta name="description" content="Clip Studio is a free, open-source, local AI video clipper: it watches live streams (Twitch, YouTube), plans the edit around the payoff and renders captioned 1080x1920 YouTube Shorts with a quality gate. Hindi and English captions, Ollama, no cloud.">
+<title>JClipper | Local AI Video Clipper</title>
+<meta name="description" content="JClipper is a free, local AI video clipper: it watches live streams (Twitch, YouTube), plans the edit around the payoff and renders captioned 1080x1920 YouTube Shorts with a quality gate. Hindi and English captions, Ollama, no cloud.">
 <meta name="keywords" content="YouTube Shorts clipper, live stream clipper, Twitch clips to Shorts, AI video clipper, stream highlights, auto clip generator, Ollama, Hindi captions, open source, vertical video editor">
-<link rel="canonical" href="https://gaur-adi.github.io/clip-studio/">
-<meta property="og:type" content="website"><meta property="og:title" content="Clip Studio: free open-source AI clipper for live streams to YouTube Shorts">
+
+<meta property="og:type" content="website"><meta property="og:title" content="JClipper | Local AI Video Clipper">
 <meta property="og:description" content="Watches live streams, plans the edit around the payoff, renders captioned vertical Shorts, and checks quality before anything is published. Local, free tools.">
-<meta property="og:url" content="https://gaur-adi.github.io/clip-studio/"><meta property="og:image" content="https://gaur-adi.github.io/clip-studio/assets/social-preview.png"><meta property="og:image:width" content="1200"><meta property="og:image:height" content="630"><meta name="twitter:card" content="summary_large_image"><meta name="twitter:image" content="https://gaur-adi.github.io/clip-studio/assets/social-preview.png">
-<script type="application/ld+json">{"@context":"https://schema.org","@type":"SoftwareApplication","name":"Clip Studio","applicationCategory":"MultimediaApplication","operatingSystem":"macOS, Linux","description":"Local, open-source tool that turns live streams into edited vertical YouTube Shorts with AI edit planning, captions and a quality gate.","url":"https://gaur-adi.github.io/clip-studio/","codeRepository":"https://github.com/gaur-adi/clip-studio","license":"https://opensource.org/licenses/MIT","offers":{"@type":"Offer","price":"0","priceCurrency":"USD"}}</script>
+<meta property="og:image" content="assets/social-preview.png"><meta property="og:image:width" content="1200"><meta property="og:image:height" content="630"><meta name="twitter:card" content="summary_large_image"><meta name="twitter:image" content="assets/social-preview.png">
+<script type="application/ld+json">{"@context":"https://schema.org","@type":"SoftwareApplication","name":"JClipper","applicationCategory":"MultimediaApplication","operatingSystem":"macOS, Linux","description":"Local, open-source tool that turns live streams into edited vertical YouTube Shorts with AI edit planning, captions and a quality gate.","license":"https://opensource.org/licenses/MIT","offers":{"@type":"Offer","price":"0","priceCurrency":"USD"}}</script>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,400;12..96,600;12..96,800&family=JetBrains+Mono:wght@400;600&family=Hind:wght@500;700&display=swap" rel="stylesheet">
@@ -178,7 +178,7 @@ footer{max-width:1120px;margin:0 auto;padding:30px 28px 70px;color:var(--mut);fo
 <body>
 <svg id="filters"><defs></defs></svg>
 
-<section id="hero" aria-label="Clip Studio: a three hour stream is cut down to one tight vertical Short">
+<section id="hero" aria-label="JClipper: a three hour stream is cut down to one tight vertical Short">
 <div id="stage"><div id="world">
   <div id="paper"><i class="b b1"></i><i class="b b2"></i><div id="grid"></div></div>
 
@@ -252,8 +252,8 @@ footer{max-width:1120px;margin:0 auto;padding:30px 28px 70px;color:var(--mut);fo
 
   <!-- wordmark -->
   <div id="mark" class="h"><i class="d"></i><i class="l1"></i><i class="l2"></i></div>
-  <h1 class="hd h" id="wm">Clip Studio</h1>
-  <div id="url" class="h">github.com/<span>gaur-adi</span>/clip-studio</div>
+  <h1 class="hd h" id="wm">JClipper</h1>
+  <div id="url" class="h">Local video workspace</div>
   <div id="grain"></div>
 </div></div>
 <div id="ui"><button id="b-play">Pause</button><button id="b-rs">Restart</button><input id="scrub" type="range" min="0" max="1000" value="0"><span id="clk">0.00s</span></div>
@@ -262,7 +262,7 @@ footer{max-width:1120px;margin:0 auto;padding:30px 28px 70px;color:var(--mut);fo
 <main>
   <div class="kick">Local · free tools · you approve</div>
   <h2>From a three-hour stream to a Short you can trust.</h2>
-  <p class="lead">Clip Studio watches live streams with a rolling buffer, plans a real edit around the payoff, renders 1080×1920 video with Hindi or English captions, and checks quality before anything reaches your output folder. It never uploads or publishes unless you do it yourself.</p>
+  <p class="lead">JClipper watches live streams with a rolling buffer, plans a real edit around the payoff, renders 1080×1920 video with Hindi or English captions, and checks quality before anything reaches your output folder. It never uploads or publishes unless you do it yourself.</p>
   <div class="grid">
     <div class="c"><b>Plans the edit</b><span>A model reads the timestamped transcript and picks setup, payoff and reaction, with quotes checked against what was actually said.</span></div>
     <div class="c"><b>Honest scores</b><span>Hook, clarity and payoff are gated separately. High energy cannot rescue a clip with no ending.</span></div>
@@ -273,15 +273,14 @@ footer{max-width:1120px;margin:0 auto;padding:30px 28px 70px;color:var(--mut);fo
   <div class="kick">Run it</div>
   <h2>Three commands.</h2>
   <div class="steps">
-    <div class="st"><div><p class="lead">Clone and install</p><pre>git clone https://github.com/gaur-adi/clip-studio.git && cd clip-studio
-python3 -m venv .venv && .venv/bin/pip install -r requirements.txt</pre></div></div>
+    <div class="st"><div><p class="lead">Clone and install</p><pre>Install Node.js 20+ and Python 3.10+, then run npm run dev</pre></div></div>
     <div class="st"><div><p class="lead">Point it at your Ollama host</p><pre>echo "http://YOUR-LLM-HOST:11434" &gt; ollama_host.txt
 echo "gemma4:12b" &gt; ollama_model.txt</pre></div></div>
-    <div class="st"><div><p class="lead">Start the local app</p><pre>./run_app.sh   <span class="k"># http://127.0.0.1:8765, local only</span></pre></div></div>
+    <div class="st"><div><p class="lead">Start the local app</p><pre>npm run dev   <span class="k"># opens http://127.0.0.1:8765 locally</span></pre></div></div>
   </div>
-  <div class="btns"><a class="pri" href="https://github.com/gaur-adi/clip-studio">View on GitHub</a><a class="sec" href="https://github.com/gaur-adi/clip-studio/blob/main/docs/ENGINE.md">How the engine works</a></div>
+  <div class="btns"><a class="pri" href="../README.md">Project README</a><a class="sec" href="ENGINE.md">How the engine works</a></div>
 </main>
-<footer>Released under the <a href="https://github.com/gaur-adi/clip-studio/blob/main/LICENSE">MIT license</a>. Experimental. Score thresholds (7/7/7) are starting values, not validated predictors. Only clip content you have permission to reuse, follow the game publisher's video policy, and add real commentary.</footer>
+<footer>Released under the <a href="../LICENSE">MIT license</a>. Experimental. Score thresholds (7/7/7) are starting values, not validated predictors. Only clip content you have permission to reuse, follow the game publisher's video policy, and add real commentary.</footer>
 
 <script>
 const $=(s,r=document)=>r.querySelector(s), $$=(s,r=document)=>[...r.querySelectorAll(s)];

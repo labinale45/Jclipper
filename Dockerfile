@@ -1,4 +1,4 @@
-# Clip Studio: local web app (YouTube/Twitch link or live stream -> AI-picked 40 s Shorts)
+# JClipper: local web app (YouTube/Twitch link or live stream -> AI-picked Shorts)
 FROM python:3.12-slim-trixie AS whisper
 RUN apt-get update && apt-get install -y --no-install-recommends git cmake g++ make ca-certificates && rm -rf /var/lib/apt/lists/*
 # whisper.cpp CPU build (containers on macOS have no Metal GPU). For the NVIDIA laptop see docs/DOCKER.md (CUDA build arg).

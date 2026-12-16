@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Prints one line per EVENT from the running Clip Studio (new moments, Short/post status changes, stalls, stream end, errors) + a heartbeat every 5 min.
+"""Prints one line per EVENT from the running JClipper (new moments, Short/post status changes, stalls, stream end, errors) + a heartbeat every 5 min.
 Run:  .venv/bin/python scripts/monitor_live.py        (Ctrl-C to stop)"""
 import json, os, re, sys, time, urllib.request
 BASE = "http://127.0.0.1:8765"; ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__))); LOG = os.path.join(ROOT, "work", "server.log")

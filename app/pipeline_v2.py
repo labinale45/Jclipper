@@ -21,7 +21,7 @@ def source_identity(url, live_key=None):
     return {"platform": "other", "id": live_key or u, "url": u, "key": "other:" + (live_key or u)}
 
 def render_edit(src, segments, out_path, work_dir, opening_text="", mode=None, words_file=None, face=None, gx="0.5", lang="auto", game_subs=False,
-                music_args=(), banner_secs=None, stage="final"):
+                music_args=(), banner_secs=None, stage="final", caption_style="source"):
     """one run of scripts/make_short.py for an edit -> {"out","layout","events","report"}"""
     os.makedirs(work_dir, exist_ok=True); os.makedirs(os.path.dirname(out_path), exist_ok=True)
     cmd = [PY, os.path.join(ROOT, "scripts", "make_short.py"), src, "--segments", ";".join(f"{g['start']},{g['end']}" for g in segments), "--work", work_dir, "-o", out_path,
@@ -30,6 +30,7 @@ def render_edit(src, segments, out_path, work_dir, opening_text="", mode=None, w
     if face: cmd += ["--face", face]
     if words_file and os.path.exists(words_file): cmd += ["--words-file", words_file]
     if game_subs: cmd += ["--game-subs"]
+    if caption_style: cmd += ["--caption-style", caption_style]
     if banner_secs is not None: cmd += ["--banner-secs", str(banner_secs)]
     cmd += list(music_args)
     r = subprocess.run(cmd, capture_output=True, text=True)
@@ -81,7 +82,7 @@ def build_meta_json(ctx):
                    "why": plan.get("reasons"), "transcript": ctx["selected_text"], "hook_on_screen": plan.get("opening_text"), "note": "editorial quality score (hook/clarity/payoff), not a prediction of views"},
             "state": ctx["state"], "status": "ready" if ctx["state"] == "ready" else ctx["state"], "publication": {"status": "unpublished", "youtube_url": None}, "youtube_url": None,
             "edit_plan": plan, "source_words": ctx.get("source_words"), "selected_words": ctx.get("selected_words"), "source_words_file": ctx.get("source_words_file"),
-            "framing": {"preset": ctx.get("preset"), "layout": ctx.get("layout")}, "qa": qa_res, "models": {"llm": plan.get("model"), "prompt_version": plan.get("prompt_version"), "asr": "Qwen3-ASR-1.7B"},
+            "framing": {"preset": ctx.get("preset"), "layout": ctx.get("layout")}, "caption_style": ctx.get("caption_style", "source"), "qa": qa_res, "models": {"llm": plan.get("model"), "prompt_version": plan.get("prompt_version"), "asr": "whisper.cpp" if ctx.get("lang") == "ne" or ctx.get("caption_style") in ("hi", "en") or str(ctx.get("caption_style") or "").startswith("ne_") else "Qwen3-ASR-1.7B"},
             "music": ctx.get("music_info") or {"track": None, "why": None}, "warnings": ctx.get("warnings", []), "notes": md["notes"] + ctx.get("notes", []),
             "durations": {"source_seconds": ctx.get("source_duration"), "edited_seconds": ctx.get("edited_duration")}}
 
@@ -96,17 +97,26 @@ def finish_edit(ctx, log=lambda m: None, force=False):
     cfg = ctx.get("cfg") or C.load(); plan = ctx["plan"]; segs = plan["segments"]; base = ctx["base"]
     rd = os.path.join(WORK, "render_" + base); out = os.path.join(OUT, base + ".mp4")
     sel_text = E.selected_transcript(E.clean_words(ctx["words"]), segs); ctx["selected_text"] = sel_text
-    lang = MD.detect_language(sel_text) if sel_text else (ctx.get("lang") or "unknown")
+    caption_style = ctx.get("caption_style") or "source"
+    lang = "ne" if caption_style.startswith("ne_") or ctx.get("lang") == "ne" else caption_style if caption_style in ("hi", "en") else (MD.detect_language(sel_text) if sel_text else (ctx.get("lang") or "unknown"))
+    ctx["lang"] = lang
     music_args, pk = (music_for(plan, ctx["src"], segs, sel_text, ctx.get("recent_music", ()), ctx.get("claim_free_only", False), log) if ctx.get("music", True) else ([], None))
     ctx["music_info"] = {"track": pk["rel"], "why": pk["why"], "bpm": pk["bpm"], "claim_free": pk["claim_free"]} if pk else None
     log("rendering the planned edit ...")
     try:
         res = render_edit(ctx["src"], segs, out, rd, plan.get("opening_text") or "", ctx.get("preset") or cfg["framing"]["default"], ctx.get("words_file"), ctx.get("face"), ctx.get("gx", "0.5"),
-                          "auto", ctx.get("game_subs", False), music_args, ctx.get("banner_secs"))
+                          "ne" if caption_style.startswith("ne_") or lang == "ne" else caption_style if caption_style in ("hi", "en") else "auto", ctx.get("game_subs", False), music_args, ctx.get("banner_secs"), caption_style=caption_style)
     except Exception as e:
         ctx["state"] = "render_failed"; ctx["error"] = str(e); return ctx
     rep = json.load(open(res["report"])); layout = json.load(open(res["layout"])) if os.path.exists(res["layout"]) else None
     ctx.update(selected_words=rep.get("selected_words"), layout=layout, edited_duration=rep["edited_duration"], source_duration=rep["source_duration"], out=out)
+    if caption_style in ("hi", "en") or caption_style.startswith("ne_") or lang == "ne":
+        caption_words_path = res["events"][:-len(".events.json")] + ".words.json"
+        if os.path.exists(caption_words_path):
+            caption_words = E.clean_words(json.load(open(caption_words_path)))
+            ctx["selected_words"] = caption_words
+            sel_text = " ".join(w["w"] for w in caption_words)
+            ctx["selected_text"] = sel_text
     md = MD.build_metadata({"plan": plan, "selected_text": sel_text, "lang": lang, "topic": ctx["topic"], "creator": ctx["creator"], "source_url": ctx["source"]["url"],
                             "source_ts": ctx.get("source_ts")}, chat=ctx.get("chat")); ctx["metadata"] = md
     dup = D.check(ctx["source"]["key"], ctx["abs_t0"] + segs[0]["start"], ctx["abs_t0"] + segs[-1]["end"], cfg, ctx.get("registry")) if ctx.get("abs_t0") is not None and not ctx.get("claimed") else None

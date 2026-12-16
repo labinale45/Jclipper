@@ -1,6 +1,6 @@
 # Third-party notices
 
-Clip Studio is MIT licensed (see `LICENSE`). It uses, but does not bundle or relicense, the following:
+JClipper is MIT licensed (see `LICENSE`). It uses, but does not bundle or relicense, the following:
 
 | Component | Use | License |
 |---|---|---|
